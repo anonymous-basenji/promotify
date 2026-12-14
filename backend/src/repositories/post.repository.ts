@@ -76,6 +76,30 @@ export const postRepository = {
     return counts;
   },
 
+  // Latest post log created_at per group (ISO timestamp); groups never posted in are absent
+  async getLastPostedByTeam(teamId: string): Promise<Record<string, string>> {
+    const { data, error } = await db()
+      .from('post_logs')
+      .select('facebook_group_id, created_at')
+      .eq('team_id', teamId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error getting last posted times:', error);
+      throw new Error(error.message);
+    }
+
+    const lastPosted: Record<string, string> = {};
+    (data || []).forEach((row) => {
+      // Rows are newest first, so the first one seen per group is its latest
+      if (!lastPosted[row.facebook_group_id]) {
+        lastPosted[row.facebook_group_id] = row.created_at;
+      }
+    });
+
+    return lastPosted;
+  },
+
   async findHistoryByGroup(groupId: string): Promise<PostLog[]> {
     const { data: postRows, error: postError } = await db()
       .from('post_logs')

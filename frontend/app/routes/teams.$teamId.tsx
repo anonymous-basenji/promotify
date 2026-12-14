@@ -73,6 +73,8 @@ export default function TeamDashboard() {
   const isAdmin = team?.user_role === 'owner' || team?.user_role === 'admin';
   const [groups, setGroups] = useState<FacebookGroup[]>([]);
   const [todayPosts, setTodayPosts] = useState<Record<string, PostLog[]>>({});
+  // created_at of each group's latest post log (all time); groups never posted in are absent
+  const [lastPostedAt, setLastPostedAt] = useState<Record<string, string>>({});
   // Group ids posted on each date this week (Mon-Sun), keyed by YYYY-MM-DD; null if loading it failed
   const [weekPosted, setWeekPosted] = useState<Record<string, string[]> | null>({});
   const [postCounts, setPostCounts] = useState<Record<string, number>>({});
@@ -125,7 +127,7 @@ export default function TeamDashboard() {
 
   const [selectedFilter, setSelectedFilter] = useState<ViewFilter>('today');
   const [showRestrictedOnly, setShowRestrictedOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<'members' | 'restricted' | 'posted'>('members');
+  const [sortBy, setSortBy] = useState<'members' | 'restricted' | 'posted' | 'recent'>('members');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
@@ -205,7 +207,7 @@ export default function TeamDashboard() {
       setPromoText(teamData.promo_text || '');
       setTempPromoText(teamData.promo_text || '');
 
-      const [groupData, todayLogs, counts, snippetData, imageData, weekData] = await Promise.all([
+      const [groupData, todayLogs, counts, snippetData, imageData, weekData, lastPosted] = await Promise.all([
         apiFetch<FacebookGroup[]>(`/api/teams/${teamId}/groups`),
         apiFetch<Record<string, PostLog[]>>(
           `/api/teams/${teamId}/posts/today?date=${encodeURIComponent(todayStr)}`
@@ -235,11 +237,16 @@ export default function TeamDashboard() {
             console.error('Failed to load weekly progress:', err);
             return null;
           }),
+        apiFetch<Record<string, string>>(`/api/teams/${teamId}/posts/last-posted`).catch((err) => {
+          console.error('Failed to load last posted times:', err);
+          return {};
+        }),
       ]);
 
       setGroups(groupData);
       setTodayPosts(todayLogs);
       setPostCounts(counts);
+      setLastPostedAt(lastPosted);
       setSnippets(snippetData || []);
       setSnippetsFailed(snippetData === null);
       setImages(imageData || []);
@@ -783,6 +790,7 @@ export default function TeamDashboard() {
         ...prev,
         [groupId]: [newLog, ...(prev[groupId] || [])],
       }));
+      setLastPostedAt((prev) => ({ ...prev, [groupId]: newLog.created_at }));
       setPostCounts((prev) => ({
         ...prev,
         [groupId]: (prev[groupId] || 0) + 1,
@@ -823,6 +831,14 @@ export default function TeamDashboard() {
         ...prev,
         [groupId]: Math.max(0, (prev[groupId] || 1) - 1),
       }));
+      if (logs.length > 1) {
+        setLastPostedAt((prev) => ({ ...prev, [groupId]: logs[1].created_at }));
+      } else {
+        // The previous post (if any) is from an earlier day, which isn't loaded here
+        apiFetch<Record<string, string>>(`/api/teams/${teamId}/posts/last-posted`)
+          .then(setLastPostedAt)
+          .catch((err) => console.error('Failed to refresh last posted times:', err));
+      }
       triggerToast('Last post unmarked. ↩');
     } catch (err: unknown) {
       setErrorMsg((err as Error).message);
@@ -871,6 +887,10 @@ export default function TeamDashboard() {
       } else if (sortBy === 'posted') {
         const diff = (postCounts[b.facebook_group_id] || 0) - (postCounts[a.facebook_group_id] || 0);
         if (diff !== 0) return diff;
+      } else if (sortBy === 'recent') {
+        // Newest first; never-posted groups ('' sorts lowest) go last. ISO timestamps compare as strings.
+        const diff = (lastPostedAt[b.facebook_group_id] || '').localeCompare(lastPostedAt[a.facebook_group_id] || '');
+        if (diff !== 0) return diff;
       }
 
       const countA = a.member_count ?? -1;
@@ -880,7 +900,7 @@ export default function TeamDashboard() {
       }
       return a.name.localeCompare(b.name);
     });
-  }, [groups, searchQuery, selectedFilter, activeDayName, showRestrictedOnly, sortBy, postCounts]);
+  }, [groups, searchQuery, selectedFilter, activeDayName, showRestrictedOnly, sortBy, postCounts, lastPostedAt]);
 
   const stats = useMemo(() => {
     const progressGroups =
@@ -1331,6 +1351,7 @@ export default function TeamDashboard() {
                 <option value="members">Most members</option>
                 <option value="restricted">Restrictions first</option>
                 <option value="posted">Most posted</option>
+                <option value="recent">Recently posted</option>
               </select>
 
               <label className="toggle-label">
