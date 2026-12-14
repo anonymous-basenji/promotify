@@ -236,6 +236,7 @@ Rules for adding and changing members:
 | Method | Path | Who | Body / Query | Response |
 | --- | --- | --- | --- | --- |
 | GET | `/api/teams/:teamId/posts/today` | Member | `?date=YYYY-MM-DD` (defaults to today in UTC) | `Record<facebook_group_id, PostLog[]>` |
+| GET | `/api/teams/:teamId/posts/range` | Member | `?start=YYYY-MM-DD&end=YYYY-MM-DD` (inclusive, max 31 days) | `Record<posted_date, facebook_group_id[]>` (groups with at least one post that date) |
 | GET | `/api/teams/:teamId/posts/counts` | Member | | `Record<facebook_group_id, number>` (all-time counts) |
 | POST | `/api/teams/:teamId/posts` | Member | `{ groupId, dateStr?, notes?, postUrl? }` | `201 PostLog` with `poster_profile`. `404` if the group isn't in this team. |
 | DELETE | `/api/teams/:teamId/posts` | Admin | | `{ success: true }`. Deletes every post log for the team. |

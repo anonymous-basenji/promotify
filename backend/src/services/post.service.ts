@@ -19,6 +19,22 @@ export const postService = {
     return await postRepository.findTodayByTeam(teamId, dateStr);
   },
 
+  async getPostedGroupsByDateRange(
+    teamId: string,
+    startDate: string,
+    endDate: string,
+    userId: string
+  ): Promise<Record<string, string[]>> {
+    const role = await teamRepository.getMemberRole(teamId, userId);
+    if (!role) {
+      const err = new Error('You are not a member of this team');
+      (err as unknown as { status: number }).status = 403;
+      throw err;
+    }
+
+    return await postRepository.findPostedGroupsByDateRange(teamId, startDate, endDate);
+  },
+
   async getPostCounts(
     teamId: string,
     userId: string

@@ -57,6 +57,36 @@ export const postRepository = {
     return map;
   },
 
+  // Which groups were posted on which dates, for posted_date in [startDate, endDate]
+  async findPostedGroupsByDateRange(
+    teamId: string,
+    startDate: string,
+    endDate: string
+  ): Promise<Record<string, string[]>> {
+    const { data, error } = await db()
+      .from('post_logs')
+      .select('facebook_group_id, posted_date')
+      .eq('team_id', teamId)
+      .gte('posted_date', startDate)
+      .lte('posted_date', endDate);
+
+    if (error) {
+      console.error('Error fetching posts by date range:', error);
+      throw new Error(error.message);
+    }
+
+    const sets: Record<string, Set<string>> = {};
+    (data || []).forEach((row) => {
+      (sets[row.posted_date] ??= new Set()).add(row.facebook_group_id);
+    });
+
+    const map: Record<string, string[]> = {};
+    for (const [date, ids] of Object.entries(sets)) {
+      map[date] = Array.from(ids);
+    }
+    return map;
+  },
+
   async getPostCountsByTeam(teamId: string): Promise<Record<string, number>> {
     const { data, error } = await db()
       .from('post_logs')

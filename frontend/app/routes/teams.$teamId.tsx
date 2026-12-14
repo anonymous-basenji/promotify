@@ -73,6 +73,8 @@ export default function TeamDashboard() {
   const isAdmin = team?.user_role === 'owner' || team?.user_role === 'admin';
   const [groups, setGroups] = useState<FacebookGroup[]>([]);
   const [todayPosts, setTodayPosts] = useState<Record<string, PostLog[]>>({});
+  // Group ids posted on each date this week (Mon-Sun), keyed by YYYY-MM-DD; null if loading it failed
+  const [weekPosted, setWeekPosted] = useState<Record<string, string[]> | null>({});
   const [postCounts, setPostCounts] = useState<Record<string, number>>({});
   const [promoText, setPromoText] = useState('');
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
@@ -162,6 +164,15 @@ export default function TeamDashboard() {
     const dayIndex = new Date().getDay();
     return DAYS_OF_WEEK[dayIndex];
   }, []);
+  // This week's dates, Monday through Sunday, in local time
+  const weekDates = useMemo(() => {
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      return { dateStr: d.toLocaleDateString('en-CA'), dayName: DAYS_OF_WEEK[d.getDay()] };
+    });
+  }, []);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -194,7 +205,7 @@ export default function TeamDashboard() {
       setPromoText(teamData.promo_text || '');
       setTempPromoText(teamData.promo_text || '');
 
-      const [groupData, todayLogs, counts, snippetData, imageData] = await Promise.all([
+      const [groupData, todayLogs, counts, snippetData, imageData, weekData] = await Promise.all([
         apiFetch<FacebookGroup[]>(`/api/teams/${teamId}/groups`),
         apiFetch<Record<string, PostLog[]>>(
           `/api/teams/${teamId}/posts/today?date=${encodeURIComponent(todayStr)}`
@@ -208,6 +219,12 @@ export default function TeamDashboard() {
           console.error('Failed to load images:', err);
           return null;
         }),
+        apiFetch<Record<string, string[]>>(
+          `/api/teams/${teamId}/posts/range?start=${weekDates[0].dateStr}&end=${weekDates[6].dateStr}`
+        ).catch((err) => {
+          console.error('Failed to load weekly progress:', err);
+          return null;
+        }),
       ]);
 
       setGroups(groupData);
@@ -217,12 +234,13 @@ export default function TeamDashboard() {
       setSnippetsFailed(snippetData === null);
       setImages(imageData || []);
       setImagesFailed(imageData === null);
+      setWeekPosted(weekData);
     } catch (err: unknown) {
       setErrorMsg((err as Error).message || 'Failed to load team data');
     } finally {
       setIsLoadingDashboard(false);
     }
-  }, [teamId, user, todayStr]);
+  }, [teamId, user, todayStr, weekDates]);
 
   useEffect(() => {
     if (user && teamId) {
@@ -864,6 +882,28 @@ export default function TeamDashboard() {
     return { postedCount, totalCount, progressPercent };
   }, [groups, todayPosts, selectedFilter, activeDayName]);
 
+  // One slot per (day, group allowed on that day); a slot is done if the group was posted that date.
+  // Today's slots come from todayPosts so marking/unmarking updates the bar without a refetch.
+  const weekStats = useMemo(() => {
+    if (!weekPosted) return null;
+    let postedCount = 0;
+    let totalCount = 0;
+    for (const { dateStr, dayName } of weekDates) {
+      const postedIds = new Set(
+        dateStr === todayStr
+          ? Object.keys(todayPosts).filter((id) => todayPosts[id].length > 0)
+          : weekPosted[dateStr] || []
+      );
+      for (const g of groups) {
+        if (!g.allowed_days.includes(dayName)) continue;
+        totalCount++;
+        if (postedIds.has(g.facebook_group_id)) postedCount++;
+      }
+    }
+    const progressPercent = totalCount > 0 ? Math.round((postedCount / totalCount) * 100) : 0;
+    return { postedCount, totalCount, progressPercent };
+  }, [groups, todayPosts, weekPosted, weekDates, todayStr]);
+
   if (isAuthLoading || (isLoadingDashboard && !team)) {
     return (
       <div className="app-container">
@@ -1336,6 +1376,22 @@ export default function TeamDashboard() {
                 style={{ width: `${stats.progressPercent}%` }}
               />
             </div>
+            {weekStats && (
+              <>
+                <div className="progress-info progress-info-week">
+                  <span className="progress-label">This Week's Progress (Mon–Sun)</span>
+                  <span className="progress-counts">
+                    {weekStats.postedCount} of {weekStats.totalCount} scheduled posts ({weekStats.progressPercent}%)
+                  </span>
+                </div>
+                <div className="progress-track">
+                  <div
+                    className="progress-bar-fill"
+                    style={{ width: `${weekStats.progressPercent}%` }}
+                  />
+                </div>
+              </>
+            )}
           </div>
         </section>
 

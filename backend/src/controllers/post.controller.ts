@@ -13,6 +13,16 @@ const logPostSchema = z.object({
   postUrl: z.string().trim().max(1000, 'Post URL cannot exceed 1000 characters').optional().nullable(),
 });
 
+const dateRangeSchema = z
+  .object({
+    start: z.string().regex(dateRegex, 'Invalid start date (YYYY-MM-DD)'),
+    end: z.string().regex(dateRegex, 'Invalid end date (YYYY-MM-DD)'),
+  })
+  .refine((q) => q.start <= q.end, { message: 'start must not be after end' })
+  .refine((q) => (Date.parse(q.end) - Date.parse(q.start)) / 86_400_000 <= 31, {
+    message: 'Date range cannot exceed 31 days',
+  });
+
 export const postController = {
   async getTodayPosts(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
@@ -21,6 +31,18 @@ export const postController = {
       const userId = req.user!.user_id;
       const posts = await postService.getTodayPosts(teamId, dateStr, userId);
       res.json(posts);
+    } catch (err: unknown) {
+      handleError(res, err);
+    }
+  },
+
+  async getPostedGroupsByDateRange(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const teamId = req.params.teamId as string;
+      const userId = req.user!.user_id;
+      const { start, end } = dateRangeSchema.parse(req.query);
+      const map = await postService.getPostedGroupsByDateRange(teamId, start, end, userId);
+      res.json(map);
     } catch (err: unknown) {
       handleError(res, err);
     }
