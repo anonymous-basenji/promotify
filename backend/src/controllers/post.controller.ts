@@ -26,6 +26,17 @@ export const postController = {
     }
   },
 
+  async getLastPosted(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const teamId = req.params.teamId as string;
+      const userId = req.user!.user_id;
+      const lastPosted = await postService.getLastPosted(teamId, userId);
+      res.json(lastPosted);
+    } catch (err: unknown) {
+      handleError(res, err);
+    }
+  },
+
   async getPostCounts(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const teamId = req.params.teamId as string;
