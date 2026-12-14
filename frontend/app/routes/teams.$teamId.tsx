@@ -892,24 +892,16 @@ export default function TeamDashboard() {
     return { postedCount, totalCount, progressPercent };
   }, [groups, todayPosts, selectedFilter, activeDayName]);
 
-  // One slot per (day, group allowed on that day); a slot is done if the group was posted that date.
-  // Today's slots come from todayPosts so marking/unmarking updates the bar without a refetch.
+  // Groups with at least one post this week (Mon-Sun) out of all groups.
+  // Today's posts come from todayPosts so marking/unmarking updates the bar without a refetch.
   const weekStats = useMemo(() => {
     if (!weekPosted) return null;
-    let postedCount = 0;
-    let totalCount = 0;
-    for (const { dateStr, dayName } of weekDates) {
-      const postedIds = new Set(
-        dateStr === todayStr
-          ? Object.keys(todayPosts).filter((id) => todayPosts[id].length > 0)
-          : weekPosted[dateStr] || []
-      );
-      for (const g of groups) {
-        if (!g.allowed_days.includes(dayName)) continue;
-        totalCount++;
-        if (postedIds.has(g.facebook_group_id)) postedCount++;
-      }
+    const postedIds = new Set(Object.keys(todayPosts).filter((id) => todayPosts[id].length > 0));
+    for (const { dateStr } of weekDates) {
+      if (dateStr !== todayStr) (weekPosted[dateStr] || []).forEach((id) => postedIds.add(id));
     }
+    const postedCount = groups.filter((g) => postedIds.has(g.facebook_group_id)).length;
+    const totalCount = groups.length;
     const progressPercent = totalCount > 0 ? Math.round((postedCount / totalCount) * 100) : 0;
     return { postedCount, totalCount, progressPercent };
   }, [groups, todayPosts, weekPosted, weekDates, todayStr]);
@@ -1391,7 +1383,7 @@ export default function TeamDashboard() {
                 <div className="progress-info progress-info-week">
                   <span className="progress-label">This Week's Progress (Mon–Sun)</span>
                   <span className="progress-counts">
-                    {weekStats.postedCount} of {weekStats.totalCount} scheduled posts ({weekStats.progressPercent}%)
+                    {weekStats.postedCount} of {weekStats.totalCount} groups posted ({weekStats.progressPercent}%)
                   </span>
                 </div>
                 <div className="progress-track">
