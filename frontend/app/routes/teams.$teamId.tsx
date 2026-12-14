@@ -892,8 +892,7 @@ export default function TeamDashboard() {
     return { postedCount, totalCount, progressPercent };
   }, [groups, todayPosts, selectedFilter, activeDayName]);
 
-  // Groups with at least one post this week (Mon-Sun) out of all groups that allow posting on any day.
-  // Groups with no allowed days can never be posted in, so they are left out of both counts.
+  // Groups with at least one post this week (Mon-Sun) out of all groups.
   // Today's posts come from todayPosts so marking/unmarking updates the bar without a refetch.
   const weekStats = useMemo(() => {
     if (!weekPosted) return null;
@@ -901,9 +900,8 @@ export default function TeamDashboard() {
     for (const { dateStr } of weekDates) {
       if (dateStr !== todayStr) (weekPosted[dateStr] || []).forEach((id) => postedIds.add(id));
     }
-    const postableGroups = groups.filter((g) => g.allowed_days.length > 0);
-    const postedCount = postableGroups.filter((g) => postedIds.has(g.facebook_group_id)).length;
-    const totalCount = postableGroups.length;
+    const postedCount = groups.filter((g) => postedIds.has(g.facebook_group_id)).length;
+    const totalCount = groups.length;
     const progressPercent = totalCount > 0 ? Math.round((postedCount / totalCount) * 100) : 0;
     return { postedCount, totalCount, progressPercent };
   }, [groups, todayPosts, weekPosted, weekDates, todayStr]);
