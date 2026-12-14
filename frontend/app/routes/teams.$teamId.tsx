@@ -127,7 +127,7 @@ export default function TeamDashboard() {
 
   const [selectedFilter, setSelectedFilter] = useState<ViewFilter>('today');
   const [showRestrictedOnly, setShowRestrictedOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<'members' | 'restricted' | 'posted' | 'recent'>('members');
+  const [sortBy, setSortBy] = useState<'members' | 'restricted' | 'posted' | 'recent' | 'leastRecent'>('members');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
@@ -891,6 +891,10 @@ export default function TeamDashboard() {
         // Newest first; never-posted groups ('' sorts lowest) go last. ISO timestamps compare as strings.
         const diff = (lastPostedAt[b.facebook_group_id] || '').localeCompare(lastPostedAt[a.facebook_group_id] || '');
         if (diff !== 0) return diff;
+      } else if (sortBy === 'leastRecent') {
+        // Oldest first; never-posted groups ('' sorts lowest) come first, as the most neglected
+        const diff = (lastPostedAt[a.facebook_group_id] || '').localeCompare(lastPostedAt[b.facebook_group_id] || '');
+        if (diff !== 0) return diff;
       }
 
       const countA = a.member_count ?? -1;
@@ -1352,6 +1356,7 @@ export default function TeamDashboard() {
                 <option value="restricted">Restrictions first</option>
                 <option value="posted">Most posted</option>
                 <option value="recent">Recently posted</option>
+                <option value="leastRecent">Least recently posted</option>
               </select>
 
               <label className="toggle-label">
