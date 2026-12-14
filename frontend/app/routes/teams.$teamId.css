@@ -236,6 +236,10 @@
   font-size: 0.85rem;
 }
 
+.progress-info-week {
+  margin-top: 12px;
+}
+
 .progress-label {
   font-weight: 600;
   color: var(--text-primary);
