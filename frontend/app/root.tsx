@@ -6,6 +6,7 @@ import {
   ScrollRestoration,
 } from "react-router";
 import type { LinksFunction, MetaFunction } from "react-router";
+import { useEffect } from "react";
 import stylesheet from "./app.css?url";
 import { AuthProvider } from "./context/AuthContext";
 
@@ -29,6 +30,9 @@ export const meta: MetaFunction = () => {
 export const links: LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+  { rel: "manifest", href: "/manifest.webmanifest" },
+  { rel: "icon", type: "image/png", href: "/icon-192.png" },
+  { rel: "apple-touch-icon", href: "/icon-192.png" },
   { rel: "stylesheet", href: stylesheet },
 ];
 
@@ -50,5 +54,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
   return <Outlet />;
 }
