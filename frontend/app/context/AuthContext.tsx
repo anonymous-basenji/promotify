@@ -4,7 +4,7 @@ import { supabase } from '~/lib/supabaseClient';
 import type { Profile } from '~/types/promotify';
 import { Clock, LogOut } from 'lucide-react';
 
-const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+const INACTIVITY_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const WARNING_DURATION_MS = 2 * 60 * 1000;    // 2 minutes warning
 const THROTTLE_MS = 15 * 1000;                // 15 seconds
 const STORAGE_KEY = 'promotify_last_active';
