@@ -127,7 +127,7 @@ export default function TeamDashboard() {
 
   const [selectedFilter, setSelectedFilter] = useState<ViewFilter>('today');
   const [showRestrictedOnly, setShowRestrictedOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<'members' | 'restricted' | 'posted' | 'recent' | 'leastRecent'>('members');
+  const [sortBy, setSortBy] = useState<'members' | 'restricted' | 'posted' | 'recent' | 'leastRecent'>('recent');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
