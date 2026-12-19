@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '~/context/AuthContext';
 import { apiFetch } from '~/lib/api';
+import { recordTeamAccess } from '~/lib/teamAccess';
 import { supabase } from '~/lib/supabaseClient';
 import type { DayOfWeek, FacebookGroup, PostLog, Team, ViewFilter, TeamSnippet, TeamImage } from '~/types/promotify';
 import { DAYS_OF_WEEK } from '~/types/promotify';
@@ -120,6 +121,10 @@ export default function TeamDashboard() {
     setImagePreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [imageFile]);
+
+  useEffect(() => {
+    if (user && teamId) recordTeamAccess(user.id, teamId);
+  }, [user, teamId]);
 
   const [isEditingPromo, setIsEditingPromo] = useState(false);
   const [tempPromoText, setTempPromoText] = useState('');

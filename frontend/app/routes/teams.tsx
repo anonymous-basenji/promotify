@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { 
   Plus, 
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '~/context/AuthContext';
 import { apiFetch } from '~/lib/api';
+import { getTeamAccessTimes, sortTeamsByRecentAccess } from '~/lib/teamAccess';
 import type { Team } from '~/types/promotify';
 import { HeaderBar } from '~/components/HeaderBar';
 import { TeamMembersModal } from '~/components/TeamMembersModal';
@@ -66,6 +67,12 @@ export default function Teams() {
       loadTeams();
     }
   }, [user, loadTeams]);
+
+  // Re-read on each render of the loaded list so returning from a team reflects the new order.
+  const sortedTeams = useMemo(
+    () => (user ? sortTeamsByRecentAccess(teams, getTeamAccessTimes(user.id)) : teams),
+    [teams, user]
+  );
 
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,7 +216,7 @@ export default function Teams() {
           </div>
         ) : (
           <div className="teams-grid">
-            {teams.map((team) => {
+            {sortedTeams.map((team) => {
               const isAdmin = team.user_role === 'owner' || team.user_role === 'admin';
 
               return (
